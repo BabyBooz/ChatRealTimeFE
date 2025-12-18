@@ -1,0 +1,196 @@
+<div class="chat-container">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <div class="user-info">
+        <div class="avatar" [style.background]="currentUser?.avatarColor">
+          {{ currentUser?.fullName?.charAt(0) }}
+        </div>
+        <div class="user-details">
+          <h3>{{ currentUser?.fullName }}</h3>
+          <div class="status">
+            <span class="status-dot"></span>
+            <span>Online</span>
+          </div>
+        </div>
+        <button class="logout-btn" (click)="logout()">Đăng xuất</button>
+      </div>
+      <button class="create-room-btn" (click)="showCreateRoomModal = true">
+        ➕ Tạo phòng mới
+      </button>
+    </div>
+
+    <div class="tabs">
+      <button 
+        class="tab" 
+        [class.active]="activeTab === 'rooms'"
+        (click)="activeTab = 'rooms'">
+        🏠 Phòng chat
+      </button>
+      <button 
+        class="tab" 
+        [class.active]="activeTab === 'users'"
+        (click)="activeTab = 'users'">
+        👥 Users
+      </button>
+    </div>
+
+    <div class="sidebar-content">
+      <!-- Rooms Tab -->
+      <div *ngIf="activeTab === 'rooms'">
+        <div *ngIf="rooms.length === 0" class="empty-state">
+          <div class="empty-icon">🏠</div>
+          <p>Chưa có phòng chat nào</p>
+        </div>
+        <div 
+          *ngFor="let room of rooms"
+          class="room-item"
+          [class.active]="selectedRoom?.roomName === room.roomName"
+          (click)="selectRoom(room)">
+          <div class="room-icon">
+            {{ room.type === 'PRIVATE' ? '🔒' : '🏠' }}
+          </div>
+          <div class="room-info">
+            <p class="room-name">{{ room.roomName }}</p>
+            <p class="room-members">
+              👥 {{ room.members?.length || 0 }} thành viên
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Users Tab -->
+      <div *ngIf="activeTab === 'users'">
+        <div *ngIf="onlineUsers.length === 0" class="empty-state">
+          <div class="empty-icon">👥</div>
+          <p>Không có user nào online</p>
+        </div>
+        <div 
+          *ngFor="let user of onlineUsers"
+          class="user-item"
+          [class.active]="selectedPrivateUser?.username === user.username"
+          (click)="selectPrivateChat(user)">
+          <div class="user-avatar" [style.background]="user.avatarColor">
+            {{ user.fullName.charAt(0) }}
+          </div>
+          <div class="user-info-item">
+            <p class="user-name">{{ user.fullName }}</p>
+            <p class="user-status">
+              <span class="online-dot"></span>
+              Online
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Chat Area -->
+  <div class="chat-main">
+    <!-- Welcome Screen -->
+    <div *ngIf="!selectedRoom && !selectedPrivateUser" class="welcome-screen">
+      <div class="welcome-icon">💬</div>
+      <h2>Chào mừng đến với WebSocket Chat!</h2>
+      <p>Chọn một phòng hoặc user để bắt đầu trò chuyện</p>
+    </div>
+
+    <!-- Chat Screen -->
+    <ng-container *ngIf="selectedRoom || selectedPrivateUser">
+      <div class="chat-header">
+        <div class="chat-title">
+          <div class="chat-avatar" [style.background]="getChatAvatar().color">
+            {{ getChatAvatar().icon }}
+          </div>
+          <div class="chat-info">
+            <h2>{{ getChatTitle() }}</h2>
+            <p class="chat-subtitle">{{ getChatSubtitle() }}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="messages-container" #messagesContainer>
+        <div *ngFor="let message of messages" class="message" 
+             [class.system-message]="message.type !== 'CHAT'"
+             [class.own-message]="message.sender === currentUser?.username && message.type === 'CHAT'"
+             [class.other-message]="message.sender !== currentUser?.username && message.type === 'CHAT'">
+          
+          <!-- System Message -->
+          <div *ngIf="message.type !== 'CHAT'" class="message-content">
+            {{ message.content }}
+          </div>
+
+          <!-- Chat Message -->
+          <ng-container *ngIf="message.type === 'CHAT'">
+            <div *ngIf="message.sender !== currentUser?.username" 
+                 class="message-avatar" 
+                 [style.background]="message.senderColor">
+              {{ message.senderName?.charAt(0) }}
+            </div>
+            <div class="message-bubble">
+              <div *ngIf="message.sender !== currentUser?.username" class="message-sender">
+                {{ message.senderName }}
+              </div>
+              <p class="message-text">{{ message.content }}</p>
+              <div class="message-time">{{ formatTime(message.timestamp) }}</div>
+            </div>
+          </ng-container>
+        </div>
+
+        <!-- Typing Indicator -->
+        <div *ngIf="typingUsers.length > 0" class="typing-indicator">
+          <div class="typing-dots">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+          <span>{{ getTypingText() }}</span>
+        </div>
+      </div>
+
+      <div class="message-input-container">
+        <div class="message-input-wrapper">
+          <input
+            type="text"
+            [(ngModel)]="messageContent"
+            (keyup.enter)="sendMessage()"
+            (input)="onTyping()"
+            placeholder="Nhập tin nhắn..."
+          />
+          <button (click)="sendMessage()" [disabled]="!messageContent.trim()">
+            ➤
+          </button>
+        </div>
+      </div>
+    </ng-container>
+  </div>
+</div>
+
+<!-- Create Room Modal -->
+<div *ngIf="showCreateRoomModal" class="modal-overlay" (click)="showCreateRoomModal = false">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <h2>Tạo phòng chat mới</h2>
+    <div class="form-group">
+      <label>Tên phòng</label>
+      <input 
+        type="text" 
+        [(ngModel)]="newRoomName"
+        placeholder="Nhập tên phòng..."
+      />
+    </div>
+    <div class="form-group">
+      <label>Mô tả</label>
+      <textarea 
+        [(ngModel)]="newRoomDescription"
+        placeholder="Nhập mô tả phòng...">
+      </textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="cancel-btn" (click)="showCreateRoomModal = false">
+        Hủy
+      </button>
+      <button class="submit-btn" (click)="createRoom()">
+        Tạo phòng
+      </button>
+    </div>
+  </div>
+</div>

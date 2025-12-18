@@ -1,0 +1,50 @@
+<div class="login-container">
+  <div class="login-card">
+    <div class="login-header">
+      <div class="logo">💬</div>
+      <h1>WebSocket Chat</h1>
+      <p>Kết nối và trò chuyện real-time</p>
+    </div>
+
+    <form (ngSubmit)="onLogin()" class="login-form">
+      <div class="form-group">
+        <label for="username">Username</label>
+        <input
+          type="text"
+          id="username"
+          [(ngModel)]="username"
+          name="username"
+          placeholder="Nhập username của bạn"
+          [disabled]="loading"
+          required
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="fullName">Tên hiển thị</label>
+        <input
+          type="text"
+          id="fullName"
+          [(ngModel)]="fullName"
+          name="fullName"
+          placeholder="Nhập tên đầy đủ"
+          [disabled]="loading"
+          required
+        />
+      </div>
+
+      <div class="error-message" *ngIf="error">
+        {{ error }}
+      </div>
+
+      <button type="submit" class="login-btn" [disabled]="loading">
+        <span *ngIf="!loading">Đăng nhập</span>
+        <span *ngIf="loading">Đang đăng nhập...</span>
+      </button>
+    </form>
+
+    <div class="login-footer">
+      <p>🚀 Powered by Spring Boot + Angular + WebSocket</p>
+    </div>
+  </div>
+</div>
